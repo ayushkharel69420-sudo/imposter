@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Imposter Game</title>
+
+<style>
+body {
+  margin: 0;
+  font-family: Arial;
+  background: linear-gradient(135deg, #1e293b, #020617);
+  color: white;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100vh;
+}
+
+.card {
+  background: #020617;
+  padding: 20px;
+  border-radius: 16px;
+  width: 320px;
+  text-align: center;
+}
+
+input {
+  width: 90%;
+  margin: 5px;
+  padding: 8px;
+  border-radius: 8px;
+  border: none;
+}
+
+button {
+  margin: 5px;
+  padding: 10px;
+  border-radius: 10px;
+  border: none;
+  background: #2563eb;
+  color: white;
+  cursor: pointer;
+}
+
+.big { font-size: 36px; }
+.small { font-size: 14px; opacity: 0.8; margin-top: 10px; }
+</style>
+</head>
+
+<body>
+
+<div id="app">Loading...</div>
+
+<div id="emergency" style="
+position:fixed;
+inset:0;
+background:#dc2626;
+display:flex;
+justify-content:center;
+align-items:center;
+font-size:40px;
+font-weight:bold;
+transform:translateY(-100%);
+transition:0.4s;">
+🚨 EMERGENCY MEETING 🚨
+</div>
+
+<script>
+const app = document.getElementById("app");
+
+// state
+let players = ["","",""];
+let roles = [];
+let current = 0;
+let timer = 25;
+let imposterCount = 1;
+let imposters = [];
+let interval;
+
+// words
+const WORDS = [
+"planet","forest","castle","river","ocean","desert","robot","school","teacher",
+"student","library","guitar","piano","doctor","computer","soccer","basketball",
+"kitchen","garden","butterfly","elephant","weather","thunder","rain","snow"
+];
+
+const HINTS = {
+planet:"orbits something",
+forest:"lots of trees",
+castle:"royal building",
+river:"flows water",
+ocean:"big water",
+desert:"dry land",
+robot:"machine that acts",
+school:"place to learn",
+teacher:"gives lessons",
+student:"learns",
+library:"books place",
+guitar:"string music",
+piano:"keys instrument",
+doctor:"helps sick",
+computer:"runs programs",
+soccer:"kick ball",
+basketball:"hoop game",
+kitchen:"cook here",
+garden:"plants grow",
+butterfly:"flying insect",
+elephant:"big animal",
+weather:"outside changes",
+thunder:"loud sky",
+rain:"falls from sky",
+snow:"cold white"
+};
+
+// random word
+function getWord(){
+  const w = WORDS[Math.floor(Math.random()*WORDS.length)];
+  return { word: w, hint: HINTS[w] || "related" };
+}
+
+// setup
+function setup(){
+  let inputs = "";
+  for(let i=0;i<players.length;i++){
+    inputs += `<input id="p${i}" value="${players[i]}" placeholder="Player ${i+1}">`;
+  }
+
+  app.innerHTML = `
+  <div class="card">
+    <h2>Imposter Game</h2>
+    ${inputs}
+    <div>
+      ${players.length<8 ? '<button id="add">+ Add</button>' : ''}
+      ${players.length>3 ? '<button id="remove">- Remove</button>' : ''}
+    </div>
+    <button id="toggle">Imposters: ${imposterCount}</button>
+    <button id="start">Start</button>
+  </div>`;
+
+  players.forEach((_,i)=>{
+    document.getElementById("p"+i).oninput = (e)=>{
+      players[i] = e.target.value;
+    };
+  });
+
+  if(document.getElementById("add")){
+    document.getElementById("add").onclick = ()=>{
+      players.push("");
+      setup();
+    };
+  }
+
+  if(document.getElementById("remove")){
+    document.getElementById("remove").onclick = ()=>{
+      players.pop();
+      setup();
+    };
+  }
+
+  document.getElementById("toggle").onclick = ()=>{
+    imposterCount = imposterCount===1 ? 2 : 1;
+    setup();
+  };
+
+  document.getElementById("start").onclick = start;
+}
+
+// start
+function start(){
+  const data = getWord();
+
+  imposters = [];
+  while(imposters.length < imposterCount){
+    let r = Math.floor(Math.random()*players.length);
+    if(!imposters.includes(r)) imposters.push(r);
+  }
+
+  roles = players.map((_,i)=>{
+    if(imposters.includes(i)){
+      return {type:"imp", hint:data.hint};
+    } else {
+      return {type:"player", word:data.word};
+    }
+  });
+
+  current = 0;
+  passScreen();
+}
+
+// pass
+function passScreen(){
+  app.innerHTML = `
+  <div class="card">
+    <h2>Pass the phone</h2>
+    <p>${players[current] || "Player "+(current+1)}</p>
+    <button id="reveal">Reveal</button>
+  </div>`;
+
+  document.getElementById("reveal").onclick = reveal;
+}
+
+// reveal
+function reveal(){
+  let r = roles[current];
+
+  let extra = "";
+  if(r.type==="imp" && imposters.length===2){
+    let other = imposters.find(i=>i!==current);
+    extra = `<div class="small">Other imposter: ${players[other]}</div>`;
+  }
+
+  app.innerHTML = `
+  <div class="card">
+    <h3>${players[current]}</h3>
+    <div class="big">
+      ${r.type==="imp" ? "IMPOSTER<br>"+r.hint : r.word}
+    </div>
+    ${extra}
+    <button id="next">Next</button>
+  </div>`;
+
+  document.getElementById("next").onclick = ()=>{
+    if(current < players.length-1){
+      current++;
+      passScreen();
+    } else {
+      startTimer();
+    }
+  };
+}
+
+// timer
+function startTimer(){
+  timer = 25;
+
+  interval = setInterval(()=>{
+    timer--;
+
+    if(timer <= 0){
+      clearInterval(interval);
+      showEmergency();
+      return;
+    }
+
+    app.innerHTML = `
+    <div class="card">
+      <h2>Discussion Time</h2>
+      <div class="big">${timer}</div>
+    </div>`;
+  },1000);
+}
+
+// emergency
+function showEmergency(){
+  const em = document.getElementById("emergency");
+  em.style.transform = "translateY(0)";
+
+  setTimeout(()=>{
+    em.style.transform = "translateY(-100%)";
+    voteScreen();
+  },2000);
+}
+
+// vote
+function voteScreen(){
+  app.innerHTML = `
+  <div class="card">
+    <h2>Vote IRL</h2>
+    <button id="revealFinal">Reveal Imposter</button>
+  </div>`;
+
+  document.getElementById("revealFinal").onclick = revealImp;
+}
+
+// reveal imposters
+function revealImp(){
+  let names = imposters.map(i=>players[i]);
+
+  app.innerHTML = `
+  <div class="card">
+    <h2>Imposter(s):</h2>
+    <p>${names.join(", ")}</p>
+    <button id="again">Play Again</button>
+  </div>`;
+
+  document.getElementById("again").onclick = setup;
+}
+
+// start
+setup();
+</script>
+
+</body>
+</html>
